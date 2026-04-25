@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zeeshan Shop POS</title>
+
+<style>
+body {
+  font-family: Arial;
+  margin: 0;
+  background: #f0f2f5;
+  display: flex;
+  justify-content: center;
+}
+
+/* Main container (responsive fix) */
+.app {
+  width: 100%;
+  max-width: 500px;
+  background: #fff;
+  min-height: 100vh;
+}
+
+/* Header */
+.header {
+  background: rgb(159, 170, 171);
+  color: white;
+  text-align: center;
+  padding: 15px;
+  font-size: 20px;
+}
+
+/* Content */
+.container {
+  padding: 12px;
+}
+
+/* Items */
+.item {
+  background: #dedede;
+  padding: 12px;
+  margin: 8px 0;
+  border-radius: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.controls button {
+  padding: 6px 12px;
+  font-size: 18px;
+}
+
+.qty {
+  margin: 0 10px;
+  font-weight: bold;
+}
+
+/* Inputs */
+input, button {
+  width: 100%;
+  padding: 10px;
+  margin-top: 6px;
+  font-size: 15px;
+}
+
+/* Bill */
+.bill {
+  background: #b09393;
+  padding: 10px;
+  margin-top: 10px;
+  border-radius: 10px;
+}
+
+.total {
+  font-size: 20px;
+  font-weight: bold;
+  text-align: center;
+  margin-top: 10px;
+}
+
+/* Buttons */
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+.actions button {
+  flex: 1;
+  border: none;
+  border-radius: 8px;
+}
+
+.print { background: green; color: white; }
+.clear { background: red; color: white; }
+
+/* Desktop enhancement */
+@media (min-width: 768px) {
+  .app {
+    margin-top: 20px;
+    border-radius: 12px;
+    box-shadow: 0 0 20px rgba(0,0,0,0.1);
+  }
+
+  .container {
+    padding: 20px;
+  }
+
+  .item {
+    padding: 15px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<div class="header">Zeeshan Shop POS</div>
+
+<div class="container">
+
+  <!-- Items -->
+  <div id="items"></div>
+
+  <!-- Manual Add -->
+  <h3>Add Custom Item</h3>
+  <input type="text" id="cname" placeholder="Item Name">
+  <input type="number" id="cprice" placeholder="Price">
+  <input type="number" id="cqty" placeholder="Quantity">
+  <button onclick="addCustom()">Add Custom Item</button>
+<h3>Discount</h3>
+<input type="number" placeholder="Enter Discount" oninput="setDiscount(this.value)">
+  <!-- Bill -->
+  <div class="bill" id="bill"></div>
+
+  <div class="total">Total: Rs <span id="total">0</span></div>
+
+  <div class="actions">
+    <button class="print" onclick="printBill()">Print</button>
+    <button class="clear" onclick="clearBill()">Clear</button>
+    <button onclick="completeSale()">Save Sale</button>
+<button onclick="showReport()">View Report</button>
+<button onclick="completeSale()">Save Sale</button>
+<button onclick="showReport()">View Profit Report</button>
+  </div>
+
+</div>
+
+</div>
+<script>
+let products = [
+  {name: "Juice", sell: 100, cost: 70, qty: 0},
+  {name: "Lays", sell: 80, cost: 50, qty: 0},
+  {name: "Biscuit", sell: 60, cost: 40, qty: 0}
+];
+
+let cart = [];
+let discount = 0;
+
+/* Local DB */
+function getSales() {
+  return JSON.parse(localStorage.getItem("sales")) || [];
+}
+
+function saveSale(sale) {
+  let sales = getSales();
+  sales.push(sale);
+  localStorage.setItem("sales", JSON.stringify(sales));
+}
+
+/* Render Items */
+function renderItems() {
+  let html = "";
+
+  products.forEach((p, index) => {
+    html += `
+      <div class="item">
+        <div>
+          <b>${p.name}</b><br>
+          Rs ${p.sell}
+        </div>
+
+        <div class="controls">
+          <button onclick="changeQty(${index}, -1)">-</button>
+          <span class="qty">${p.qty}</span>
+          <button onclick="changeQty(${index}, 1)">+</button>
+        </div>
+      </div>
+    `;
+  });
+
+  document.getElementById("items").innerHTML = html;
+}
+
+/* Qty */
+function changeQty(index, change) {
+  products[index].qty = Math.max(0, products[index].qty + change);
+  updateBill();
+  renderItems();
+}
+
+/* Discount Input */
+function setDiscount(value) {
+  discount = parseFloat(value) || 0;
+  updateBill();
+}
+
+/* BILL + PROFIT CALCULATION */
+function updateBill() {
+  let billHTML = "";
+  let total = 0;
+  let totalCost = 0;
+
+  let items = [];
+
+  products.forEach(p => {
+    if (p.qty > 0) {
+      let sellTotal = p.qty * p.sell;
+      let costTotal = p.qty * p.cost;
+
+      total += sellTotal;
+      totalCost += costTotal;
+
+      items.push({
+        name: p.name,
+        qty: p.qty,
+        sell: p.sell,
+        cost: p.cost
+      });
+
+      billHTML += `<p>${p.name} (${p.qty}) = Rs ${sellTotal}</p>`;
+    }
+  });
+
+  let finalTotal = total - discount;
+  let profit = finalTotal - totalCost;
+
+  document.getElementById("bill").innerHTML = billHTML || "No items added";
+  document.getElementById("total").innerText = finalTotal;
+
+  window.currentSale = {
+    items,
+    total,
+    cost: totalCost,
+    discount,
+    profit,
+    finalTotal,
+    date: new Date().toLocaleString()
+  };
+}
+
+/* SAVE SALE */
+function completeSale() {
+  if (!window.currentSale || window.currentSale.finalTotal <= 0) {
+    alert("No sale to save");
+    return;
+  }
+
+  saveSale(window.currentSale);
+  alert("Sale Saved Successfully!");
+  clearBill();
+}
+
+/* REPORT WITH PROFIT */
+function showReport() {
+  let sales = getSales();
+
+  let revenue = 0;
+  let profit = 0;
+
+  let html = "<h3>📊 Sales Report</h3>";
+
+  sales.forEach((s, i) => {
+    revenue += s.finalTotal;
+    profit += s.profit;
+
+    html += `
+      <p>
+        Sale ${i+1} → 
+        Total: Rs ${s.finalTotal} | 
+        Profit: Rs ${s.profit} | 
+        ${s.date}
+      </p>
+    `;
+  });
+
+  html += `<hr>
+    <b>Total Revenue: Rs ${revenue}</b><br>
+    <b>Total Profit: Rs ${profit}</b>
+  `;
+
+  document.getElementById("bill").innerHTML = html;
+}
+
+/* CUSTOM ITEM */
+function addCustom() {
+  let name = document.getElementById("cname").value;
+  let sell = parseFloat(document.getElementById("cprice").value);
+  let qty = parseInt(document.getElementById("cqty").value);
+
+  if (!name || !sell || !qty) {
+    alert("Fill all fields");
+    return;
+  }
+
+  cart.push({
+    name,
+    sell,
+    cost: sell * 0.6, // default cost guess
+    qty
+  });
+
+  updateBill();
+
+  document.getElementById("cname").value = "";
+  document.getElementById("cprice").value = "";
+  document.getElementById("cqty").value = "";
+}
+
+/* CLEAR */
+function clearBill() {
+  products.forEach(p => p.qty = 0);
+  cart = [];
+  discount = 0;
+
+  updateBill();
+  renderItems();
+}
+
+function printBill() {
+  window.print();
+}
+
+renderItems();
+</script>
+</body>
+</html>
